@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <title>PLC-14 Perfect Control</title>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; text-align: center; background: #f4f7f6; padding: 50px; }
+        .card { background: white; padding: 40px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); display: inline-block; min-width: 300px; }
+        .temp-display { font-size: 72px; font-weight: bold; color: #2c3e50; margin: 20px 0; }
+        input { padding: 12px; font-size: 18px; width: 100px; border-radius: 8px; border: 2px solid #ddd; text-align: center; }
+        button { padding: 12px 25px; font-size: 18px; background: #3498db; color: white; border: none; border-radius: 8px; cursor: pointer; transition: 0.3s; }
+        button:hover { background: #2980b9; }
+        .label { color: #7f8c8d; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <div class="label">Suhu Semasa PLC-14</div>
+        <div class="temp-display" id="live_temp">0.0°C</div>
+        
+        <hr style="border: 0; border-top: 1px solid #eee; margin: 30px 0;">
+        
+        <div class="label" style="margin-bottom: 10px;">Set Suhu Sasaran</div>
+        <input type="number" id="input_suhu" value="20.0" step="0.1">
+        <button onclick="hantarData()">UPDATE</button>
+        <p id="status" style="color: #27ae60; margin-top: 15px; font-size: 14px;"></p>
+    </div>
+
+    <script>
+        // FUNGSI UNTUK HANTAR DATA KE PYTHON
+        async function hantarData() {
+            let suhu = document.getElementById('input_suhu').value;
+            let statusText = document.getElementById('status');
+            
+            let formData = new FormData();
+            formData.append('suhu', suhu);
+
+            try {
+                let response = await fetch('/update_plc', {
+                    method: 'POST',
+                    body: formData
+                });
+                let data = await response.json();
+                if(data.status === "Success") {
+                    statusText.innerText = "Berjaya! PLC sedang dilaras ke " + suhu + "°C";
+                }
+            } catch (error) {
+                statusText.innerText = "Ralat penghantaran!";
+            }
+        }
+
+        // FUNGSI UNTUK AMBIL DATA (SYNC) SETIAP 1 SAAT
+       setInterval(async () => {
+    try {
+        const response = await fetch('/get_data');
+        const data = await response.json();
+        
+        // Math.abs memastikan jika ada -0.1, ia tetap keluar 0.1
+        let nilaiBersih = Math.abs(parseFloat(data.suhu));
+        
+        document.getElementById('live_temp').innerText = nilaiBersih.toFixed(1) + "°C";
+    } catch (e) {
+        console.error("Gagal Sync");
+    }
+}, 1000);
+
+    </script>
+</body>
+</html>
